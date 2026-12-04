@@ -1,0 +1,22 @@
+# Toolchain (JDK, SDK)
+.toolchain/
+
+# Build outputs
+app/build/
+build/
+.gradle/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Local properties
+local.properties
+
+# OS
+Thumbs.db
+.DS_Store
+
+# APK (для релизов через GitHub Releases)
+*.apk

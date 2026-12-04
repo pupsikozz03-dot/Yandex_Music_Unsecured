@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+body{background:#0c0d0f;color:#f4f3ef;font:14px system-ui;margin:0;padding:16px}
+h1{margin:0 0 8px;font-size:18px}
+.error{color:#ffb5a1;font-size:13px;margin:0 0 16px}
+.retry{background:#d9ff65;color:#161d0f;border:none;padding:8px 16px;border-radius:6px;font-weight:700;font-size:13px;margin:0 0 20px}
+.retry:active{background:#e8ffaf}
+.track{padding:10px;border-bottom:1px solid #303237;display:flex;align-items:center;gap:10px}
+.play{width:36px;height:36px;border-radius:6px;background:#202226;color:#d9ff65;border:1px solid #373b30;font-size:10px}
+.info{flex:1;min-width:0}
+.title{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.artist{color:#a6a8ad;font-size:12px;margin-top:2px}
+#list{max-height:calc(100vh - 150px);overflow-y:auto}
+</style>
+</head>
+<body>
+<h1>Оффлайн-режим</h1>
+<div class="error">Нет интернет-соединения. Доступны только кэшированные треки.</div>
+<button class="retry" onclick="retry()">Повторить</button>
+<div id="list">Загрузка кэша…</div>
+<script>
+async function retry(){location.reload()}
+async function load(){
+  try{
+    const cached=JSON.parse(window.YMBridge.cachedIds()||'[]');
+    const catalog=await YMEngine.summary();
+    const ids=cached.filter(id=>catalog.ids.includes(id));
+    document.getElementById('list').innerHTML=ids.length
+      ?'<div style="color:#a6a8ad;padding:10px">Кэшированных треков: '+ids.length+'</div>'
+      :'<div style="color:#a6a8ad;padding:10px">Нет кэшированных треков. Включите интернет и воспроизведите хотя бы один восстановленный трек.</div>';
+    for(const id of ids.slice(0,200)){
+      const r=await YMEngine.handle({type:'audio',id});
+      if(r.ok)render(id);
+    }
+  }catch(e){document.getElementById('list').textContent='Ошибка: '+e}
+}
+function render(id){
+  const div=document.createElement('div');
+  div.className='track';
+  div.innerHTML='<button class="play">PLAY</button><div class="info"><div class="title">ID '+id+'</div><div class="artist">кэширован</div></div>';
+  div.querySelector('button').onclick=async()=>{
+    const r=await YMEngine.handle({type:'audio',id});
+    if(r.ok)audio.src='data:audio/mpeg;base64,'+r.base64;
+  };
+  document.getElementById('list').appendChild(div);
+}
+const audio=new Audio();
+if(window.YMBridge&&window.YMEngine)load();else window.addEventListener('load',load);
+</script>
+</body>
+</html>
