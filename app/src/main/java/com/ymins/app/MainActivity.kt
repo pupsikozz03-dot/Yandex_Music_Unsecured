@@ -343,7 +343,7 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             "unknown"
         }
-        val releaseUrl = "https://github.com/Iakovyt/YM_UNS_ANDR/releases"
+        val releaseUrl = "https://github.com/pupsikozz03-dot/Yandex_Music_Unsecured/releases"
         AlertDialog.Builder(this)
             .setTitle("Обновления")
             .setMessage("Текущая версия: $version\n\nНовые версии публикуются на GitHub:\n$releaseUrl")
@@ -436,5 +436,6 @@ class MainActivity : Activity() {
         private const val MENU_REFRESH = 2
         private const val MENU_RESTORE = 3
         private const val MENU_STATUS = 4
+        private const val MENU_UPDATE = 5
     }
 }
