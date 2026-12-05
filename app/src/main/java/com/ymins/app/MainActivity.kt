@@ -75,11 +75,7 @@ class MainActivity : Activity() {
         requestNotificationPermission()
         // Тихая проверка обновлений при запуске.
         webView.postDelayed({ updater.check(silent = true) }, 10_000)
-        if (hasInternet()) {
-            loadMainSite()
-        } else {
-            loadOffline()
-        }
+        loadMainSite()
 
         // Сессия Яндекса: куки ставятся через passport.yandex.ru,
         // без third-party cookies логин слетает при каждом запуске.
@@ -231,18 +227,7 @@ class MainActivity : Activity() {
         webView.loadUrl("file:///android_asset/www/offline.html")
     }
 
-    private fun hasInternet(): Boolean {
-        return try {
-            val url = java.net.URL("https://www.google.com")
-            val conn = url.openConnection() as java.net.HttpURLConnection
-            conn.connectTimeout = 3000
-            conn.readTimeout = 3000
-            conn.requestMethod = "HEAD"
-            conn.responseCode == 200
-        } catch (_: Exception) {
-            false
-        }
-    }
+    private fun hasInternet(): Boolean = true
 
     private fun requestNotificationPermission() {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -342,11 +327,7 @@ class MainActivity : Activity() {
     private val updater by lazy { Updater(this) }
 
     private fun checkUpdates() {
-        if (hasInternet()) {
-            updater.check()
-        } else {
-            Toast.makeText(this, "Нет интернета", Toast.LENGTH_SHORT).show()
-        }
+        updater.check()
     }
 
     private fun showMenu(anchor: android.view.View) {
@@ -365,20 +346,12 @@ class MainActivity : Activity() {
                     true
                 }
                 MENU_REFRESH -> {
-                    if (hasInternet()) {
-                        evalJs("YMEngine.refresh()")
-                        Toast.makeText(this, "Обновляю базу…", Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(this, "Нет интернета", Toast.LENGTH_SHORT).show()
-                    }
+                    evalJs("YMEngine.refresh()")
+                    Toast.makeText(this, "Обновляю базу…", Toast.LENGTH_SHORT).show()
                     true
                 }
                 MENU_RESTORE -> {
-                    if (hasInternet()) {
-                        evalJs("window.__ymRuntimeMsg({kind:'open-restored'})")
-                    } else {
-                        loadOffline()
-                    }
+                    evalJs("window.__ymRuntimeMsg({kind:'open-restored'})")
                     true
                 }
                 MENU_STATUS -> {
