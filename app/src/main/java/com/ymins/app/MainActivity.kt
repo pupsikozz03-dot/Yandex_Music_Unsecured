@@ -73,6 +73,8 @@ class MainActivity : Activity() {
 
         seedDefaults()
         requestNotificationPermission()
+        // Тихая проверка обновлений при запуске.
+        webView.postDelayed({ updater.check(silent = true) }, 10_000)
         if (hasInternet()) {
             loadMainSite()
         } else {
@@ -337,25 +339,14 @@ class MainActivity : Activity() {
         }
     }
 
+    private val updater by lazy { Updater(this) }
+
     private fun checkUpdates() {
-        val version = try {
-            packageManager.getPackageInfo(packageName, 0).versionName
-        } catch (_: Exception) {
-            "unknown"
+        if (hasInternet()) {
+            updater.check()
+        } else {
+            Toast.makeText(this, "Нет интернета", Toast.LENGTH_SHORT).show()
         }
-        val releaseUrl = "https://github.com/pupsikozz03-dot/Yandex_Music_Unsecured/releases"
-        AlertDialog.Builder(this)
-            .setTitle("Обновления")
-            .setMessage("Текущая версия: $version\n\nНовые версии публикуются на GitHub:\n$releaseUrl")
-            .setPositiveButton("Открыть") { _, _ ->
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(releaseUrl)))
-                } catch (_: Exception) {
-                    Toast.makeText(this, "Не удалось открыть ссылку", Toast.LENGTH_SHORT).show()
-                }
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
     }
 
     private fun showMenu(anchor: android.view.View) {
@@ -364,6 +355,7 @@ class MainActivity : Activity() {
         popup.menu.add(0, MENU_REFRESH, 1, "Обновить базу треков")
         popup.menu.add(0, MENU_RESTORE, 2, "Открыть панель восстановления")
         popup.menu.add(0, MENU_STATUS, 3, "Статус базы")
+        popup.menu.add(0, MENU_UPDATE, 4, "Проверить обновления")
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_TOGGLE -> {
