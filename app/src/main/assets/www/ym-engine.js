@@ -6,8 +6,9 @@ const C=FKBrowserCore;
 const EXTRAS=C.supplementalCatalog(FKSupplementalCatalog);
 const LEGACY='https://raw.githubusercontent.com/Hazzz895/FckCensorData/refs/heads/main/';
 const V2='https://raw.githubusercontent.com/fcensor-data/FkCensorData/refs/heads/main/';
+const OURS='https://raw.githubusercontent.com/pupsikozz03-dot/Yandex_Music_Unsecured-Data/refs/heads/main/';
 const OWN='https://raw.githubusercontent.com/Iakovyt/Yandex-Music-UnCensored-Data/refs/heads/main/';
-const CACHE_VERSION=5;
+const CACHE_VERSION=6;
 const TTL=6*60*60*1000, PARTIAL_TTL=5*60*1000, MAX_AUDIO=24*1024*1024, MAX_CATALOG=2*1024*1024;
 const AUDIO_BUDGET=6500, OWN_FIRST_BUDGET=3000;
 const SITE=/^https:\/\/music\.yandex\.(ru|com|kz|by|uz)\//;
@@ -58,13 +59,15 @@ function restoreCache(saved){
     new Map([...old].filter(([,r])=>r.url.startsWith('https://raw.githubusercontent.com/Hazzz895/')));
   const v2=current&&saved.v2Entries?externalRecords(objectMap(saved.v2Entries)):
     new Map([...old].filter(([,r])=>r.url.startsWith('https://raw.githubusercontent.com/fcensor-data/')));
+  const ownDb=current&&saved.ownDbEntries?externalRecords(objectMap(saved.ownDbEntries)):new Map();
   const fallback=C.mergeCatalog(legacy,v2,old,EXTRAS);
+  for(const [k,r] of ownDb)fallback.set(k,r);
   const ownIndex=current?restoreProject(saved.ownIndex,C.projectIndex):null;
   const ownCatalog=current?restoreProject(saved.ownCatalog,C.projectCatalog):null;
   let ownState='unavailable';
   if(ownIndex||ownCatalog)ownState=['ready','partial','cached'].includes(saved.ownState)?saved.ownState:'cached';
   if(ownState==='ready'&&(!ownIndex||!ownCatalog))ownState='partial';
-  return {legacy,v2,fallback,entries:mergeOwn(fallback,ownCatalog),ownIndex,ownCatalog,ownState,
+  return {legacy,v2,ownDb,fallback,entries:mergeOwn(fallback,ownCatalog),ownIndex,ownCatalog,ownState,
     updated:current&&ownState!=='unavailable'?saved.updated:0,error:saved.error||'',
     partial:!current||saved.partial===true||ownState!=='ready'};
 }
@@ -72,6 +75,7 @@ async function saveCache(){
   try{
     await chrome.storage.local.set({catalog:{version:CACHE_VERSION,entries:Object.fromEntries(cache.fallback),
       legacyEntries:Object.fromEntries(cache.legacy),v2Entries:Object.fromEntries(cache.v2),
+      ownDbEntries:Object.fromEntries(cache.ownDb||new Map()),
       ownIndex:storedProject(cache.ownIndex),ownCatalog:storedProject(cache.ownCatalog),ownState:cache.ownState,
       updated:cache.updated,error:cache.error,partial:cache.partial}});
   }catch{}
@@ -83,11 +87,12 @@ async function load(force=false){
     if(!force&&cache&&Date.now()-cache.updated<(cache.partial?PARTIAL_TTL:TTL))return cache;
     if(!force&&Date.now()-attempted<60_000)return cache||{entries:new Map(EXTRAS),fallback:new Map(EXTRAS),updated:0,error:'Повторная попытка через минуту',ownState:'unavailable'};
     attempted=Date.now();
-    const [old,extended,oldNames,newNames,ownIndexResult,ownCatalogResult]=await Promise.allSettled([
+    const [old,extended,oldNames,newNames,ownDbResult,ownIndexResult,ownCatalogResult]=await Promise.allSettled([
       source(LEGACY+'list.json',C.catalog),
       source(V2+'list_v2.json',C.v2Catalog),
       names(LEGACY+'README.md'),
       names(V2+'README.md'),
+      source(OURS+'db.json',C.ownDb),
       projectSource('index.json',C.projectIndex),
       projectSource('catalog.json',C.projectCatalog)
     ]);
@@ -95,6 +100,7 @@ async function load(force=false){
     // A successful own empty catalog intentionally replaces the previously approved entries.
     const legacy=old.status==='fulfilled'?old.value:cache?.legacy||new Map();
     const v2=extended.status==='fulfilled'?extended.value:cache?.v2||new Map();
+    const ownDb=ownDbResult.status==='fulfilled'?ownDbResult.value:cache?.ownDb||new Map();
     const ownIndex=ownIndexResult.status==='fulfilled'?ownIndexResult.value:cache?.ownIndex||null;
     const ownCatalog=ownCatalogResult.status==='fulfilled'?ownCatalogResult.value:cache?.ownCatalog||null;
     const ownSuccess=Number(ownIndexResult.status==='fulfilled')+Number(ownCatalogResult.status==='fulfilled');
@@ -103,14 +109,16 @@ async function load(force=false){
     for(const [id,r] of cache?.fallback||[])if(r.title)allNames.set(id,{title:r.title,artists:r.artists});
     if(oldNames.status==='fulfilled')for(const [id,r] of oldNames.value)allNames.set(id,r);
     if(newNames.status==='fulfilled')for(const [id,r] of newNames.value)allNames.set(id,r);
-    const fallback=C.mergeCatalog(legacy,v2,allNames,EXTRAS),entries=mergeOwn(fallback,ownCatalog);
-    const partial=[old,extended,oldNames,newNames,ownIndexResult,ownCatalogResult].some(x=>x.status==='rejected');
-    const refreshed=[old,extended,ownCatalogResult].some(x=>x.status==='fulfilled');
+    const fallback=C.mergeCatalog(legacy,v2,allNames,EXTRAS);
+    for(const [k,r] of ownDb)fallback.set(k,r); // своя база — приоритетнее
+    const entries=mergeOwn(fallback,ownCatalog);
+    const partial=[old,extended,oldNames,newNames,ownDbResult,ownIndexResult,ownCatalogResult].some(x=>x.status==='rejected');
+    const refreshed=[old,extended,ownDbResult,ownCatalogResult].some(x=>x.status==='fulfilled');
     const error=ownState==='unavailable'?'Собственная база недоступна; используются резервные источники':
       ownState==='cached'?'Собственная база недоступна; используются сохранённые данные':
       ownState==='partial'?'Собственная база обновлена частично; доступные записи сохранены':
       partial?'Некоторые источники недоступны; база загружена частично':'';
-    cache={legacy,v2,fallback,entries,ownIndex,ownCatalog,ownState,updated:refreshed?Date.now():cache?.updated||0,error,partial};
+    cache={legacy,v2,ownDb,fallback,entries,ownIndex,ownCatalog,ownState,updated:refreshed?Date.now():cache?.updated||0,error,partial};
     await saveCache();
     return cache;
   })().finally(()=>task=null);return task;

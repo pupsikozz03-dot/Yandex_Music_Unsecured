@@ -2,8 +2,9 @@
 (function(root,factory){const v=factory();if(typeof module==='object'&&module.exports)module.exports=v;else Object.defineProperty(root,'FKBrowserCore',{value:v,configurable:true});})(globalThis,()=>{
   'use strict';
   const HOSTS=new Set(['raw.githubusercontent.com']);
-  const ROOT=/^\/(?:Hazzz895\/FckCensorData|fcensor-data\/FkCensorData(?:_0[1-9]|_[1-9][0-9])?)\//;
-  const AUDIO=/^\/(?:Hazzz895\/FckCensorData|fcensor-data\/FkCensorData_(?:0[1-9]|[1-9][0-9]))\/(?:refs\/heads\/)?main\/tracks\/\d{1,20}$/;
+  const OUR_REPO='pupsikozz03-dot/Yandex_Music_Unsecured-Data';
+  const ROOT=new RegExp('^\\/(?:Hazzz895\\/FckCensorData|fcensor-data\\/FkCensorData(?:_0[1-9]|_[1-9][0-9])?|'+OUR_REPO.replace('/','\\/')+')\\/');
+  const AUDIO=new RegExp('^\\/(?:Hazzz895\\/FckCensorData|fcensor-data\\/FkCensorData_(?:0[1-9]|[1-9][0-9])|'+OUR_REPO.replace('/','\\/')+')\\/(?:refs\\/heads\\/)?main\\/tracks\\/\\d{1,20}$');
   const EXTRA_AUDIO=/^\/(?:seuyh\/FckCensorDataAdditional|kotzillac\/FckCensorData|d1343243423234\/FckCensorData|S4YN3X\/FkCensorData|artikl95-source\/FckCensorData)\/(?:refs\/heads\/)?main\/tracks\/\d{1,20}$/;
   const PROJECT_BASE='https://raw.githubusercontent.com/Iakovyt/Yandex-Music-UnCensored-Data/refs/heads/main/';
   const PROJECT_FILES=/^(?:index\.json|catalog\.json|tracks\/[0-9]{1,20}(?:\.mp3)?)$/;
@@ -85,6 +86,16 @@
     }
     return out;
   }
+  function ownDb(value){
+    const map=new Map();
+    if(value?.project!=='Yandex_Music_Unsecured-Data'||value.schemaVersion!==1||!Array.isArray(value.tracks))return map;
+    for(const t of value.tracks.slice(0,30000)){
+      const key=id(t?.id);
+      if(!key||!audioUrl(t?.url)||map.has(key)&&map.size>=30000)continue;
+      map.set(key,record(key,allowedUrl(t?.url),t));
+    }
+    return map;
+  }
   function supplementalCatalog(list){
     const map=new Map();
     if(!Array.isArray(list))return map;
@@ -165,5 +176,5 @@
   function replacement(old,key,url){return {trackId:old.trackId??String(key),realId:old.realId??String(key),codec:'mp3',bitrate:320,transport:'raw',quality:old.quality||'hq',gain:false,urls:[url],url}}
   function replaceSingle(o,key,url){const k=infoField(o);return k&&id(key)&&typeof url==='string'&&url.startsWith('blob:')&&isPlayable(o[k],key)?{...o,[k]:replacement(o[k],key,url)}:o}
   function replaceBatch(o,map){const k=batchField(o);if(!k)return o;let changed=false;const result=o[k].map(entry=>{const key=id(entry?.trackId),url=map.get(key);if(!url||!String(url).startsWith('blob:')||!isPlayable(entry,key))return entry;changed=true;return replacement(entry,key,url)});return changed?{...o,[k]:result}:o}
-  return Object.freeze({id,synthetic,allowedUrl,audioUrl,catalog,projectIndex,projectCatalog,supplementalCatalog,v2Catalog,markdownNames,mergeCatalog,searchIndex,audioType,infoField,batchField,isPlayable,replaceSingle,replaceBatch});
+  return Object.freeze({id,synthetic,allowedUrl,audioUrl,catalog,ownDb,projectIndex,projectCatalog,supplementalCatalog,v2Catalog,markdownNames,mergeCatalog,searchIndex,audioType,infoField,batchField,isPlayable,replaceSingle,replaceBatch});
 });
